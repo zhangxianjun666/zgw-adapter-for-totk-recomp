@@ -12,6 +12,12 @@ GEN_TRAMPOLINE = '''        # A native-flat ZGW plugin (zgw_adapter.py; anchors 
         # LR from a slot before tail-entering its callback.  A lifted C return cannot express that guest continuation:
         # run it explicitly after the callback, which completes the caller's frame and restores callee-saved registers.
         zgw = zgw_anchors.for_module(mod)
+        # ZGW 1.1.0's batched native-hook installer validates original opcodes after writing through its process alias.
+        # Keep those aliased writes private until the batch returns, then resume eager page publishing for the other
+        # ZGW features. This function is recognized by the exact candidate plugin build; other plugins are untouched.
+        zgw_native_tx = bool(zgw and self.copying is None and not getattr(self, 'orig_copy', False)
+                             and mod.nso.build_id == '54a6619381ffd46f6a57ef0b3075c2cd765d7546'
+                             and entry - mod.base == 0x4b200)
         if zgw and entry - mod.base == zgw.trampoline and self.copying is None:
             target = mod.base + zgw.target
             slot = mod.base + zgw.slot
@@ -29,6 +35,8 @@ GEN_TRAMPOLINE = '''        # A native-flat ZGW plugin (zgw_adapter.py; anchors 
 GEN_ENTER = '''        # 1.4.3's AS callback payload is the component itself, not the legacy event wrapper.
         if zgw and entry - mod.base == zgw.as_accessor:
             enter += ['    { extern int rt_zgw_as_owner(Cpu *); if (rt_zgw_as_owner(c)) return; }']
+        if zgw_native_tx:
+            enter += ['    { extern void rt_zgw_cache_hold(int); rt_zgw_cache_hold(1); }']
 '''
 
 # The original code to replace, and its replacement: keeps "call the original" from re-entering the hook.
@@ -51,12 +59,29 @@ GEN_LEGACY_ORIG_NEW = '''        kept, kept_copies = self.patched, self.copies
             self.patched, self.copies = kept, kept_copies
 '''
 
+# ZGW 1.1.0 native-hook transaction: release the eager cache-sync hold on every exit from its generated function.
+# The replacement is done only for the function identified above by the candidate's build id and entry offset.
+GEN_NATIVE_TX_RETURN_OLD = '''        else:
+            out += [line for _, line in body]
+        out.append('}')
+'''
+
+GEN_NATIVE_TX_RETURN_NEW = '''        else:
+            out += [line for _, line in body]
+        if zgw_native_tx:
+            out = [re.sub(r'\\breturn;',
+                          '{ extern void rt_zgw_cache_hold(int); rt_zgw_cache_hold(0); return; }', line)
+                   for line in out]
+        out.append('}')
+'''
+
 GEN_EDITS = [
     Edit('import', "import vlocals  # noqa: E402\n", f"import vlocals  # noqa: E402\nimport zgw_anchors  # noqa: E402  # {MARK} {VERSION}\n"),
     Edit('trampoline', "        mod, starts = self.mod, self.starts\n", "        mod, starts = self.mod, self.starts\n" + GEN_TRAMPOLINE),
     Edit('AS hook', "        if self.copying is None and entry in self.copies:\n",
          GEN_ENTER + "        if self.copying is None and entry in self.copies:\n"),
     Edit('legacy original copy', GEN_LEGACY_ORIG_OLD, GEN_LEGACY_ORIG_NEW),
+    Edit('native hook transaction cache hold', GEN_NATIVE_TX_RETURN_OLD, GEN_NATIVE_TX_RETURN_NEW),
 ]
 
 # Edits that may be missing: newer recomp releases already do this themselves.

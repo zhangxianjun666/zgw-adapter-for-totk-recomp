@@ -30,7 +30,7 @@ only the first reason; the edits below cover the rest of what ZGW does.
 | Plugin callbacks outside the init: GetInfo 18 answered, first use of each SVC logged  | the plugin's callbacks call it on game threads. The log line `native-flat plugin callback uses svc ...` shows new SVC use in a future release                                                                                                                            |
 | `flat_info` (reads `native-flat.flag`, caches per plugin label; game 1.2.1 and 1.4.3) | replaces the hardcoded `"ZGW - Tears of Ecstasy"` label and path; TKMM's folder is called `TKMM`                                                                                                                                                                         |
 | `zgw_native_files` after each init                                                    | takes back every word the plugin changed below the sdk module's data (RomFsLiteEx's file hooks) so the host's RomFS overlay serves the flat files. No offset table: the hooked functions differ per game update                                                          |
-| `cache_sync` (game 1.4.3 only)                                                        | the lifter turns IC IVAU / DC CVAC / CVAU / CIVAC into `rt_cache_sync`; while plugins start it publishes the addressed page of any live alias (SLOPPY ADDITIONS PR [#18](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/pull/18)). Off on 1.2.1, see below |
+| `cache_sync` (game 1.4.3 only)                                                        | the lifter turns IC IVAU / DC CVAC / CVAU / CIVAC into `rt_cache_sync`; while plugins start it publishes the addressed page of any live alias (SLOPPY ADDITIONS PR [#18](https://github.com/EmperorRK/totk-pc-recomp-SLOPPY-ADDITIONS/pull/18)). Off during ZGW 1.1.0's native-hook transaction, see below; off on 1.2.1. |
 | `rt_zgw_as_owner`                                                                     | 1.4.3's AS callback gets the component, whose owner is at `+0x18` (vtable `main+0x3678648`, a game constant)                                                                                                                                                             |
 | `traced[]` 64 -> 512                                                                  | more hook entries than 64                                                                                                                                                                                                                                                |
 
@@ -43,6 +43,21 @@ On 1.2.1 ZGW writes a `nop` over a `bl` and then hooks the same word. Publishing
 for the original, and the validator refuses the plugin (`the trampoline ... starts with 0xd503201f`). Without the early
 publish, the writes reach `main` when the alias is unmapped or the init returns. 1.4.3's hooks read their writes back
 before the unmap, so it needs the early publish.
+
+### ZGW 1.1.0 native-hook transaction on 1.4.3
+
+The eager per-page publish above is what native hooks normally need, but ZGW 1.1.0's PoseWheel batches native hooks in
+one transaction: it writes branches through the alias, then checks that the target still contains the original opcode.
+The first check that sees a published ZGW branch rejects the whole batch (`main+0x2f47d8` expected `f9400e68`, observed
+`153d5f3a`) and PoseWheel stays off. Disabling cache sync globally is not acceptable: the resulting 22-feature build
+also loses AinbNodeRegistration, PouchXluFixer and SlimeMiasma.
+
+The fork adds `rt_zgw_cache_hold(int)` to `plugin_init.c`. `cache_sync` returns early only while that flag is set. For the
+one transaction entry in candidate build `54a6619381ffd46f6a57ef0b3075c2cd765d7546` (`plugin0+0x4b200`), the generator
+emits hold at entry and releases it before every generated return. Nothing in the other lifted functions changes.
+When the entry returns, its writes remain in the alias and are published by the normal flush at init end, so the build
+record grows from 123 to 144 writes and runtime installs all 25 available features. This is intentionally scoped to
+that candidate: a new ZGW release must be re-anchored instead of silently inheriting the old offset.
 
 ## `recomp/gen.py` (lifter) + `recomp/zgw_anchors.py`
 

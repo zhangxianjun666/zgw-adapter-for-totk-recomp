@@ -80,6 +80,7 @@ Testing covers the Windows build only.
 ### Verified
 
 - All edits have been tested against recomp 0.5.1 (`889da4e7`) and 0.5.2 (`a08476d`), with both LF and CRLF line endings.
+
 - The patched Python script parses successfully.
 - The patched `plugin_init.c` compiles with clang (Windows target) against the recomp 0.5.1 and 0.5.2 sources.
 - The anchor finder reproduces CALABRESO's hardcoded offsets for ZGW 1.0.0 and 1.0.5, and successfully locates the anchors in ZGW 1.0.7 and 1.0.8.
@@ -97,6 +98,12 @@ Testing covers the Windows build only.
   - Most vanilla outfits and a few ZGW outfits using a 100% save file.
   - Custom menus for poses, expressions, and equipment hiding.
   - Mimic Chests ambush.
+
+**Maintainer fork addition (not yet accepted upstream):** the native-hook transaction hold was built and run with official
+recomp 0.5.4 (`9cca9c9a`), game 1.4.3 and the ZGW candidate that self-reports 1.1.0. The real run installed 25 of 27
+feature entries (TitleFov not required, HavokClothOptimizer disabled by config) with 144 hooks, including PoseWheel.
+The 123 -> 144 improvement and checks were verified only for candidate plugin build id
+`54a6619381ffd46f6a57ef0b3075c2cd765d7546`; see CHANGELOG.md Unreleased. Steam Deck/Linux remain unverified.
 
 ### Not Verified
 

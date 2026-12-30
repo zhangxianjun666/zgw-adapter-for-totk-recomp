@@ -34,8 +34,16 @@ static void flush_page(Alias *al, uint64_t off) {
     memcpy(al->snap + off, now + off, PAGE);
 }
 
+// ZGW 1.1.0's batched native-hook installer writes through its process alias and then validates the untouched original
+// opcode before committing the batch. Publishing each aliased write immediately on cache maintenance makes that check
+// see ZGW's own new branch and reject the transaction (PoseWheel stays off). Hold the eager publish only for that
+// batch; the normal whole-alias flush when the plugin init returns publishes its writes, as in the 0.5.1 adapter.
+static int zgw_native_tx_active;
+void rt_zgw_cache_hold(int active) { zgw_native_tx_active = active; }
+
 // Only the page the instruction addresses is published (a whole-alias flush of main's 43.7 MiB .text cost ~3 ms a call).
 static void cache_sync(uint64_t addr) {
+    if (zgw_native_tx_active) return;
     for (int i = 0; i < naliases; i++) {
         Alias *al = &aliases[i];
         if (!al->live) continue;

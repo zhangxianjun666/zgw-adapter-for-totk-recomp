@@ -2,6 +2,24 @@
 
 This package: **v1.3.0**. Newest first.
 
+## Unreleased (maintainer fork)
+
+### Fix: ZGW 1.1.0 batched native-hook transaction rejected on game 1.4.3
+
+- FIX `cache_sync` published each aliased write immediately while ZGW 1.1.0's PoseWheel native-hook installer was still
+  validating the original opcode. The validator then read ZGW's own new branch (`main+0x2f47d8`: expected `0xf9400e68`,
+  got island branch `0x153d5f3a`), rejected the transaction, and PoseWheel stayed off. The final build had only 123
+  writes/hooks although the adapter reported the plugin accepted.
+- CHANGE the generated C of the one batch entry (`plugin0+0x4b200` in candidate build id
+  `54a6619381ffd46f6a57ef0b3075c2cd765d7546`) to call `rt_zgw_cache_hold(1)` at entry and `rt_zgw_cache_hold(0)` before
+  every generated return. `cache_sync` skips eager page publishing only while that flag is set. Other functions keep
+  the normal eager sync, and the normal whole-alias flush at plugin init still publishes the batch.
+- RESULT on official Recomp `0.5.4+9cca9c9a`, game 1.4.3, ZGW candidate self-reporting 1.1.0: build record 123 -> 144
+  writes; runtime `init ran, 144 hooks on`; 25 installed features including PoseWheel, ChestMimic and the AINB fixes.
+- SCOPE This is a narrow workaround for the listed plugin build, not a generic native-hook transaction implementation.
+  A new ZGW build id, changed entry offset or changed installer must be anchored and verified again. Global
+  `TOTK_ZGW_NO_CACHE_SYNC=1` is not a fix: it installs PoseWheel but loses AinbNodeRegistration/PouchXluFixer/SlimeMiasma.
+
 ## v1.3.0
 
 ### Minor Fixes
