@@ -92,6 +92,7 @@ Testing covers the Windows build only.
   | 0.5.1 (`889da4e7`)     | 1.0.7 & 1.0.8 | 1.4.3          |
   | 0.5.2 (`a08476d`)      | 1.0.8         | 1.2.1 & 1.4.3  |
   | 0.5.3-rc2 (`54b60ad5`) | 1.0.8         | 1.2.1 & 1.4.3  |
+  | 0.6.0 (`934ff4c1`)     | 1.1.0 candidate | 1.4.3        |
 
   **Verified functionality:**
   - Intro sequence.
@@ -104,6 +105,11 @@ recomp 0.5.4 (`9cca9c9a`), game 1.4.3 and the ZGW candidate that self-reports 1.
 feature entries (TitleFov not required, HavokClothOptimizer disabled by config) with 144 hooks, including PoseWheel.
 The 123 -> 144 improvement and checks were verified only for candidate plugin build id
 `54a6619381ffd46f6a57ef0b3075c2cd765d7546`; see CHANGELOG.md Unreleased. Steam Deck/Linux remain unverified.
+
+The same maintainer fork was rebuilt unchanged on official recomp 0.6.0 (`934ff4c1`), game 1.4.3 and the same ZGW
+candidate: `plugins.status` and the runtime both showed 144 hooks, 25 features installed, and the isolated 21-check
+smoke test passed. A stock 0.6.0 build without the adapter refuses this plugin with `GetInfo id 18`; the adapter's
+existing allowance for that query is still required. See CHANGELOG.md Unreleased.
 
 ### Not Verified
 

@@ -4,6 +4,22 @@ This package: **v1.3.0**. Newest first.
 
 ## Unreleased (maintainer fork)
 
+### Verified on official Recomp 0.6.0+934ff4c1 (game 1.4.3)
+
+- TEST all anchored build-kit edits still apply unchanged on the 0.6.0 build kit: `recomp/gen.py` 4,
+  `recomp/lifter.py` 1, `runtime/cpu.h` 1, `runtime/plugin_init.c` 17, `tools/exefs_plugins.py` 12 (the legacy
+  original-copy edit is still skipped on 0.6.0, as it was on 0.5.4).
+- RESULT a full rebuild on an isolated 0.6.0 lab: `build-cache/plugins.status` is `plugin0, 144 hooks`; the runtime
+  log shows `plugins: plugin0: init ran, 144 hooks on (set mod_5763644a)`; 25 installed features (0.6.0 logs their
+  internal names with the `ZGW` suffix), with only `TitleFov` and config-disabled `HavokClothOptimizer` missing.
+  The external smoke test of the lab passed all 21 checks, including a normal save load and window close.
+- NOTE a stock 0.6.0 build without this adapter refuses ZGW 1.1.0 with `the run was refused: GetInfo id 18 at
+  plugin0 (ZGW - Tears of Ecstasy)+0x80330 (exl_inline_hook_impl+0x184)`. The adapter's existing `GetInfo 18`
+  allowance remains necessary; do not rebuild a ZGW install with the stock build kit.
+- NOTE 0.6.0 changed the runtime log format used by external drivers: readiness is `menu_cursor: screen Title_00` or
+  `frametime: 60 s`, periodic frame counters are `kernel: frame N`, and plugin init lines are prefixed `plugins:`.
+  The adapter's code edits and hook count are unchanged.
+
 ### Fix: ZGW 1.1.0 batched native-hook transaction rejected on game 1.4.3
 
 - FIX `cache_sync` published each aliased write immediately while ZGW 1.1.0's PoseWheel native-hook installer was still
